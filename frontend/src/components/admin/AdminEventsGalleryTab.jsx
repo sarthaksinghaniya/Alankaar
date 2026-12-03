@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Archive, Calendar, Eye, EyeOff, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
+import { Archive, Calendar, Edit3, Eye, EyeOff, ImagePlus, Plus, Trash2, Upload, X } from 'lucide-react';
 import { apiRequest } from '../../api/client';
+
+const ALBUMS = [
+  'Event Albums',
+  'Group Photographs',
+  'Campus Photographs',
+  'Artistic Work',
+  'Behind the Scenes',
+  'Media Documentation',
+];
 
 export default function AdminEventsGalleryTab({ onDataChanged }) {
   const [events, setEvents] = useState([]);
@@ -16,6 +25,7 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
     highlights: '',
     participating_teams: '',
     visual_direction: 'editorial',
+    display_order: 10,
     is_published: true,
   });
 
@@ -28,6 +38,16 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
   });
   const [galFile, setGalFile] = useState(null);
   const [uploadingGal, setUploadingGal] = useState(false);
+
+  const [editingGalleryItem, setEditingGalleryItem] = useState(null);
+  const [galEditForm, setGalEditForm] = useState({
+    title: '',
+    album: 'Event Albums',
+    caption: '',
+    event_id: '',
+    is_featured: false,
+    is_published: true,
+  });
 
   const loadAll = () => {
     apiRequest('/api/admin/events').then(setEvents).catch(() => {});
@@ -49,6 +69,7 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
       highlights: '',
       participating_teams: '',
       visual_direction: 'editorial',
+      display_order: 10,
       is_published: true,
     });
     setShowEventForm(true);
@@ -65,6 +86,7 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
       highlights: (ev.highlights || []).join('\n'),
       participating_teams: (ev.participating_teams || []).join(', '),
       visual_direction: ev.visual_direction || 'editorial',
+      display_order: ev.display_order ?? 10,
       is_published: ev.is_published,
     });
     setShowEventForm(true);
@@ -81,6 +103,7 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
       highlights: evForm.highlights.split('\n').map((s) => s.trim()).filter(Boolean),
       participating_teams: evForm.participating_teams.split(',').map((s) => s.trim()).filter(Boolean),
       visual_direction: evForm.visual_direction,
+      display_order: Number(evForm.display_order) || 10,
       is_published: evForm.is_published,
     };
     if (editingEvent) {
@@ -126,6 +149,12 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
     onDataChanged?.();
   };
 
+  const deleteEventPhoto = async (eventId, photoId) => {
+    await apiRequest(`/api/admin/events/${eventId}/photos/${photoId}`, { method: 'DELETE' });
+    loadAll();
+    onDataChanged?.();
+  };
+
   const uploadGalleryItem = async (e) => {
     e.preventDefault();
     if (!galFile) return;
@@ -146,6 +175,37 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
     } finally {
       setUploadingGal(false);
     }
+  };
+
+  const openEditGallery = (g) => {
+    setEditingGalleryItem(g);
+    setGalEditForm({
+      title: g.title || '',
+      album: g.album || 'Event Albums',
+      caption: g.caption || '',
+      event_id: g.event_id ? String(g.event_id) : '',
+      is_featured: Boolean(g.is_featured),
+      is_published: Boolean(g.is_published),
+    });
+  };
+
+  const saveEditGallery = async (e) => {
+    e.preventDefault();
+    if (!editingGalleryItem) return;
+    await apiRequest(`/api/admin/gallery/${editingGalleryItem.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        title: galEditForm.title,
+        album: galEditForm.album,
+        caption: galEditForm.caption || null,
+        event_id: galEditForm.event_id ? Number(galEditForm.event_id) : null,
+        is_featured: galEditForm.is_featured,
+        is_published: galEditForm.is_published,
+      }),
+    });
+    setEditingGalleryItem(null);
+    loadAll();
+    onDataChanged?.();
   };
 
   const deleteGalleryItem = async (id) => {
@@ -202,6 +262,24 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
                 placeholder="Venue (optional)"
                 value={evForm.venue}
                 onChange={(e) => setEvForm({ ...evForm, venue: e.target.value })}
+                className="rounded-xl border border-charcoal/15 bg-white px-3 py-2"
+              />
+              <select
+                value={evForm.visual_direction}
+                onChange={(e) => setEvForm({ ...evForm, visual_direction: e.target.value })}
+                className="rounded-xl border border-charcoal/15 bg-white px-3 py-2"
+              >
+                <option value="editorial">Visual Theme: Editorial</option>
+                <option value="photography">Visual Theme: Photography</option>
+                <option value="digital">Visual Theme: Digital / Frontend</option>
+                <option value="institutional">Visual Theme: Institutional</option>
+                <option value="fine-arts">Visual Theme: Fine Arts</option>
+              </select>
+              <input
+                type="number"
+                placeholder="Display Order"
+                value={evForm.display_order}
+                onChange={(e) => setEvForm({ ...evForm, display_order: e.target.value })}
                 className="rounded-xl border border-charcoal/15 bg-white px-3 py-2"
               />
             </div>
@@ -271,6 +349,25 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
                 </div>
               </div>
               <p className="mt-2 line-clamp-2 text-charcoal/75">{ev.description}</p>
+
+              {ev.photos?.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {ev.photos.map((p) => (
+                    <div key={p.id} className="relative group">
+                      <img src={p.image_url} alt={p.caption || ev.title} className="h-12 w-16 rounded-lg object-cover border border-charcoal/10" />
+                      <button
+                        type="button"
+                        onClick={() => deleteEventPhoto(ev.id, p.id)}
+                        className="absolute -right-1 -top-1 hidden group-hover:flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-white text-[10px]"
+                        title="Remove photo from event"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-charcoal/10 pt-3">
                 <span className="text-charcoal/60">
                   {ev.photos?.length || 0} photos · {ev.is_archived ? 'Archived' : ev.is_published ? 'Published' : 'Hidden'}
@@ -292,7 +389,7 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
                     onClick={() => openEditEvent(ev)}
                     className="rounded-full bg-tealDeep px-3 py-1 font-semibold text-white"
                   >
-                    Edit
+                    Edit Event
                   </button>
                 </div>
               </div>
@@ -318,7 +415,7 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
             onChange={(e) => setGalForm({ ...galForm, album: e.target.value })}
             className="rounded-xl border border-charcoal/15 bg-white px-3 py-2 sm:col-span-2"
           >
-            {['Event Albums', 'Group Photographs', 'Campus Photographs', 'Artistic Work', 'Behind the Scenes', 'Media Documentation'].map((a) => (
+            {ALBUMS.map((a) => (
               <option key={a} value={a}>{a}</option>
             ))}
           </select>
@@ -367,7 +464,14 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
               <div className="p-3">
                 <p className="text-[10px] font-bold uppercase text-tealPrimary">{g.album}</p>
                 <p className="mt-0.5 font-semibold text-charcoal truncate">{g.title}</p>
-                <div className="mt-2 flex justify-end">
+                <div className="mt-2 flex justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditGallery(g)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-tealDeep/20 bg-white px-2 py-1 text-[11px] font-semibold text-tealDeep hover:bg-tealLight/50"
+                  >
+                    <Edit3 className="h-3 w-3" /> Edit
+                  </button>
                   <button
                     type="button"
                     onClick={() => deleteGalleryItem(g.id)}
@@ -381,6 +485,97 @@ export default function AdminEventsGalleryTab({ onDataChanged }) {
           ))}
         </div>
       </div>
+
+      {/* Edit Gallery Item Modal */}
+      {editingGalleryItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl text-xs">
+            <div className="flex items-center justify-between border-b border-charcoal/10 pb-3">
+              <h3 className="font-serif text-2xl font-bold text-tealDeep">Edit Gallery Photo</h3>
+              <button type="button" onClick={() => setEditingGalleryItem(null)} className="rounded-full p-1 hover:bg-ivory">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={saveEditGallery} className="mt-4 space-y-3">
+              <div>
+                <label className="font-semibold text-charcoal/75">Title *</label>
+                <input
+                  required
+                  value={galEditForm.title}
+                  onChange={(e) => setGalEditForm({ ...galEditForm, title: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-charcoal/15 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-charcoal/75">Album</label>
+                <select
+                  value={galEditForm.album}
+                  onChange={(e) => setGalEditForm({ ...galEditForm, album: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-charcoal/15 px-3 py-2"
+                >
+                  {ALBUMS.map((a) => (
+                    <option key={a} value={a}>{a}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold text-charcoal/75">Linked Event</label>
+                <select
+                  value={galEditForm.event_id}
+                  onChange={(e) => setGalEditForm({ ...galEditForm, event_id: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-charcoal/15 px-3 py-2"
+                >
+                  <option value="">No Linked Event</option>
+                  {events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>{ev.title}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold text-charcoal/75">Caption</label>
+                <textarea
+                  rows={2}
+                  value={galEditForm.caption}
+                  onChange={(e) => setGalEditForm({ ...galEditForm, caption: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-charcoal/15 px-3 py-2"
+                />
+              </div>
+              <div className="flex gap-4 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={galEditForm.is_featured}
+                    onChange={(e) => setGalEditForm({ ...galEditForm, is_featured: e.target.checked })}
+                    className="accent-tealDeep"
+                  />
+                  <span>Featured</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={galEditForm.is_published}
+                    onChange={(e) => setGalEditForm({ ...galEditForm, is_published: e.target.checked })}
+                    className="accent-tealDeep"
+                  />
+                  <span>Published</span>
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingGalleryItem(null)}
+                  className="rounded-full border border-charcoal/15 px-4 py-2 font-semibold"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-full bg-tealDeep px-5 py-2 font-semibold text-white">
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

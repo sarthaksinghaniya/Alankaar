@@ -107,6 +107,32 @@ def test_admin_auth_crud_and_excel():
         deleted = client.delete(f"/api/admin/members/{mid}", headers=headers)
         assert deleted.status_code == 200
 
+        # Bulk update course, year, and bulk delete
+        m1 = client.post(
+            "/api/admin/members",
+            headers=headers,
+            json={"full_name": "Bulk Test One", "team": "Media Team", "course": "BBA", "academic_year": "1st"},
+        ).json()["id"]
+        m2 = client.post(
+            "/api/admin/members",
+            headers=headers,
+            json={"full_name": "Bulk Test Two", "team": "Media Team", "course": "BBA", "academic_year": "1st"},
+        ).json()["id"]
+        bulk_res = client.post(
+            "/api/admin/members/bulk-update",
+            headers=headers,
+            json={"member_ids": [m1, m2], "course": "B.Tech CSE (AI)", "academic_year": "2nd"},
+        )
+        assert bulk_res.status_code == 200
+        assert bulk_res.json()["updated_count"] == 2
+        bulk_del = client.post(
+            "/api/admin/members/bulk-update",
+            headers=headers,
+            json={"member_ids": [m1, m2], "action": "delete"},
+        )
+        assert bulk_del.status_code == 200
+        assert bulk_del.json()["action"] == "delete"
+
         # Export Excel
         export = client.get("/api/admin/excel/export", headers=headers)
         assert export.status_code == 200
@@ -147,6 +173,6 @@ def test_admin_auth_crud_and_excel():
             db.query(ActivityLog).filter(ActivityLog.action.in_([
                 "ADMIN_LOGIN", "MEMBER_CREATED", "MEMBER_UPDATED",
                 "MEMBER_ARCHIVED", "MEMBER_RESTORED", "MEMBER_DELETED_PERMANENT",
-                "EXCEL_EXPORT"
+                "MEMBER_BULK_UPDATED", "MEMBER_BULK_DELETED", "EXCEL_EXPORT"
             ])).delete(synchronize_session=False)
             db.commit()

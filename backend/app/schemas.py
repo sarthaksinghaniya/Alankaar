@@ -15,6 +15,7 @@ VALID_TEAMS = [
 
 
 class MemberBase(BaseModel):
+    serial_no: str | None = Field(default=None, max_length=32)
     full_name: str = Field(..., min_length=1, max_length=160)
     team: str = Field(..., min_length=2, max_length=64)
     designation: str | None = Field(default=None, max_length=120)
@@ -36,6 +37,7 @@ class MemberCreate(MemberBase):
 
 
 class MemberUpdate(BaseModel):
+    serial_no: str | None = Field(default=None, max_length=32)
     full_name: str | None = Field(default=None, min_length=1, max_length=160)
     team: str | None = Field(default=None, min_length=2, max_length=64)
     designation: str | None = Field(default=None, max_length=120)
@@ -50,6 +52,17 @@ class MemberUpdate(BaseModel):
     core_order: int | None = None
     show_phone: bool | None = None
     show_email: bool | None = None
+    is_duplicate_flagged: bool | None = None
+
+
+class BulkMemberUpdate(BaseModel):
+    member_ids: list[int] = Field(..., min_length=1)
+    course: str | None = Field(default=None, max_length=120)
+    academic_year: str | None = Field(default=None, max_length=64)
+    team: str | None = Field(default=None, max_length=64)
+    college: str | None = Field(default=None, max_length=64)
+    designation: str | None = Field(default=None, max_length=120)
+    action: str | None = Field(default=None, pattern="^(archive|restore|delete)$")
 
 
 class MemberPublicOut(BaseModel):

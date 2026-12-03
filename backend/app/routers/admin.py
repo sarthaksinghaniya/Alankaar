@@ -37,6 +37,7 @@ from app.models import (
 from app.routers.public import get_or_create_site_settings, serialize_event
 from app.schemas import (
     ActivityLogOut,
+    BulkMemberUpdate,
     ContactOut,
     EventCreate,
     EventOut,
@@ -198,6 +199,7 @@ def admin_create_member(
 
     year_raw = clean_str(payload.academic_year)
     member = Member(
+        serial_no=clean_str(payload.serial_no),
         full_name=name,
         team=team,
         designation=clean_str(payload.designation),
@@ -237,6 +239,8 @@ def admin_update_member(
         raise HTTPException(status_code=404, detail="Member not found.")
 
     data = payload.model_dump(exclude_unset=True)
+    if "serial_no" in data:
+        member.serial_no = clean_str(data["serial_no"])
     if "full_name" in data:
         cleaned = clean_str(data["full_name"])
         if not cleaned:
@@ -276,8 +280,83 @@ def admin_update_member(
         member.show_phone = bool(data["show_phone"])
     if "show_email" in data and data["show_email"] is not None:
         member.show_email = bool(data["show_email"])
+    if "membership_status" in data and data["membership_status"] in {"active", "archived"}:
+        member.membership_status = data["membership_status"]
+        member.archived_at = datetime.now(timezone.utc) if member.membership_status == "archived" else None
+    if "is_duplicate_flagged" in data and data["is_duplicate_flagged"] is not None:
+        member.is_duplicate_flagged = bool(data["is_duplicate_flagged"])
+        if not member.is_duplicate_flagged:
+            member.duplicate_note = None
 
     _log(db, admin, "MEMBER_UPDATED", "member", f"Updated member {member.full_name} (ID #{member.id}).", member.id)
+    db.commit()
+    db.refresh(member)
+    return member
+
+
+@router.post("/members/bulk-update")
+def admin_bulk_update_members(
+    payload: BulkMemberUpdate,
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    targets = db.query(Member).filter(Member.id.in_(payload.member_ids)).all()
+    if not targets:
+        raise HTTPException(status_code=404, detail="No matching members found.")
+
+    if payload.action == "delete":
+        count = len(targets)
+        for m in targets:
+            db.delete(m)
+        _log(db, admin, "MEMBER_BULK_DELETED", "member", f"Permanently deleted {count} member(s).", details={"ids": payload.member_ids})
+        db.commit()
+        return {"updated_count": count, "action": "delete"}
+
+    for m in targets:
+        if payload.course is not None:
+            m.course = clean_str(payload.course)
+        if payload.academic_year is not None:
+            yr = clean_str(payload.academic_year)
+            m.academic_year = yr
+            m.academic_year_group = normalize_year_group(yr)
+        if payload.team is not None:
+            m.team = normalize_team_name(payload.team) or m.team
+            if m.team == "Core Team":
+                m.is_core_committee = True
+        if payload.college is not None:
+            m.college = clean_str(payload.college)
+        if payload.designation is not None:
+            m.designation = clean_str(payload.designation)
+        if payload.action == "archive":
+            m.membership_status = "archived"
+            m.archived_at = datetime.now(timezone.utc)
+        elif payload.action == "restore":
+            m.membership_status = "active"
+            m.archived_at = None
+
+    _log(
+        db,
+        admin,
+        "MEMBER_BULK_UPDATED",
+        "member",
+        f"Bulk updated {len(targets)} member record(s).",
+        details=payload.model_dump(exclude_unset=True),
+    )
+    db.commit()
+    return {"updated_count": len(targets)}
+
+
+@router.delete("/members/{member_id}/photo", response_model=MemberAdminOut)
+def admin_remove_member_photo(
+    member_id: int,
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    member = db.query(Member).filter(Member.id == member_id).first()
+    if not member:
+        raise HTTPException(status_code=404, detail="Member not found.")
+    member.photo_url = None
+    _log(db, admin, "MEMBER_PHOTO_REMOVED", "member", f"Removed profile photo for {member.full_name}.", member.id)
     db.commit()
     db.refresh(member)
     return member
