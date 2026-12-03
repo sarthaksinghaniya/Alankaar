@@ -17,6 +17,9 @@ def test_public_endpoints_and_privacy():
         assert res.status_code == 200
         assert res.json()["status"] == "ok"
 
+        pub_settings = client.get("/api/settings/public").json()
+        assert pub_settings["official_email"] == "alankaarforum@gmail.com"
+
         stats = client.get("/api/stats").json()
         assert stats["total_members"] == 175
         assert stats["core_committee_members"] == 14

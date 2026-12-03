@@ -22,11 +22,14 @@ def seed_database(db: Session) -> None:
             id=1,
             public_show_phone=False,
             public_show_email=False,
-            official_email=None,
+            official_email=settings.ALANKAAR_OFFICIAL_EMAIL,
             instagram_url=None,
             linkedin_url=None,
         )
         db.add(site_setting)
+        db.commit()
+    elif not site_setting.official_email and settings.ALANKAAR_OFFICIAL_EMAIL:
+        site_setting.official_email = settings.ALANKAAR_OFFICIAL_EMAIL
         db.commit()
 
     # 2. Seed initial AdminUser if none exists

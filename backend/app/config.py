@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     ALANKAAR_ADMIN_EMAIL: str = "admin@alankaar.bbdu.ac.in"
     ALANKAAR_ADMIN_NAME: str = "ALANKAAR Administrator"
     ALANKAAR_ADMIN_PASSWORD: str = "Alankaar@BBDEG2026"
+    ALANKAAR_OFFICIAL_EMAIL: str | None = "alankaarforum@gmail.com"
 
     ALANKAAR_CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
     ALANKAAR_STORAGE_BACKEND: str = "local"
