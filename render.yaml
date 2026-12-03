@@ -2,6 +2,7 @@ services:
   - type: web
     name: alankaar-fine-arts-forum
     runtime: python
+    plan: free
     buildCommand: |
       cd frontend && npm ci --include=dev && npm run build
       cd ../backend && pip install -r requirements.txt
@@ -19,10 +20,6 @@ services:
       - key: ALANKAAR_OFFICIAL_EMAIL
         value: alankaarforum@gmail.com
       - key: ALANKAAR_DATABASE_URL
-        value: sqlite:////var/data/alankaar.db
+        value: sqlite:///./alankaar.db
       - key: ALANKAAR_UPLOAD_DIR
-        value: /var/data/uploads
-    disk:
-      name: alankaar-storage
-      mountPath: /var/data
-      sizeGB: 1
+        value: uploads
