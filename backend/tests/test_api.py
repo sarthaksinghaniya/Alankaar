@@ -16,6 +16,16 @@ def test_public_endpoints_and_privacy():
         res = client.get("/api/health")
         assert res.status_code == 200
         assert res.json()["status"] == "ok"
+        assert res.json()["database"] == "connected"
+        assert res.headers.get("x-content-type-options") == "nosniff"
+        assert res.headers.get("x-frame-options") == "SAMEORIGIN"
+
+        missing_api = client.get("/api/does-not-exist")
+        assert missing_api.status_code == 404
+
+        spa_root = client.get("/")
+        assert spa_root.status_code == 200
+        assert "ALANKAAR" in spa_root.text
 
         pub_settings = client.get("/api/settings/public").json()
         assert pub_settings["official_email"] == "alankaarforum@gmail.com"

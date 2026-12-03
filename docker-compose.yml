@@ -1,0 +1,22 @@
+services:
+  alankaar:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: alankaar-web
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - ./backend/.env
+    environment:
+      ALANKAAR_ENV: production
+      ALANKAAR_DATABASE_URL: sqlite:////app/data/alankaar.db
+      ALANKAAR_UPLOAD_DIR: /app/backend/uploads
+    volumes:
+      - alankaar_data:/app/data
+      - alankaar_uploads:/app/backend/uploads
+
+volumes:
+  alankaar_data:
+  alankaar_uploads:

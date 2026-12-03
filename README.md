@@ -73,17 +73,32 @@ Visit **http://localhost:5173**. Vite proxies `/api` and `/uploads` requests to 
 
 ## Production Deployment
 
-1. Build the frontend bundle:
+The repository is configured for single-origin production serving where **FastAPI** serves both the API (`/api/*`), uploaded media (`/uploads/*`), and the built React SPA (`frontend/dist/`).
+
+### Option A: Docker / Docker Compose (Recommended)
+1. Ensure `backend/.env` exists (copied from `.env.example`) with a strong `ALANKAAR_SECRET_KEY` and `ALANKAAR_ADMIN_PASSWORD`.
+2. Build and start the container with persistent volumes for the SQLite database and uploaded media:
    ```bash
-   cd frontend
-   npm run build
+   docker compose up -d --build
    ```
-2. Start FastAPI (which automatically serves `frontend/dist` and `/uploads`):
-   ```bash
-   cd backend
-   uvicorn app.main:app --host 0.0.0.0 --port 8000
-   ```
-3. Set strong values for `ALANKAAR_SECRET_KEY`, `ALANKAAR_ADMIN_PASSWORD`, and `ALANKAAR_CORS_ORIGINS` in your production environment, and optionally point `ALANKAAR_DATABASE_URL` to PostgreSQL.
+3. Verify health at `http://localhost:8000/api/health`.
+
+### Option B: Render (One-Click Blueprint via `render.yaml`)
+1. Push the repository to GitHub and create a **New Blueprint** in Render pointing to [render.yaml](render.yaml).
+2. Set `ALANKAAR_ADMIN_PASSWORD` in Render's environment prompt (`ALANKAAR_SECRET_KEY` auto-generates).
+3. Render builds `frontend/dist`, installs `backend/requirements.txt`, mounts `/var/data` for persistent SQLite + uploads, and monitors `/api/health`.
+
+### Option C: Direct Production Server (Windows / Linux)
+- **Windows PowerShell:** `./start_prod.ps1`
+- **Linux / macOS (Gunicorn + Uvicorn workers):** `./start_prod.sh`
+- **PaaS (`Procfile`):** `web: cd backend && gunicorn app.main:app -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:${PORT:-8000} --workers 2`
+
+### Production Checklist
+- Set `ALANKAAR_ENV=production` (disables interactive Swagger `/api/docs` and enables startup secret warnings).
+- Set a unique random `ALANKAAR_SECRET_KEY` (at least 32–64 characters).
+- Change the default administrator password immediately after first login (via **Logs & Inbox → Change Administrator Password**).
+- For multi-instance horizontal scaling, set `ALANKAAR_DATABASE_URL` to a managed PostgreSQL instance (`postgresql://...`) instead of SQLite.
+- Set `ALANKAAR_CORS_ORIGINS` to your exact production domain(s) (e.g. `https://alankaar.bbdu.ac.in`).
 
 ---
 

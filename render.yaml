@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: alankaar-fine-arts-forum
+    runtime: python
+    buildCommand: |
+      cd frontend && npm ci && npm run build
+      cd ../backend && pip install -r requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: ALANKAAR_ENV
+        value: production
+      - key: ALANKAAR_SECRET_KEY
+        generateValue: true
+      - key: ALANKAAR_ADMIN_EMAIL
+        value: admin@alankaar.bbdu.ac.in
+      - key: ALANKAAR_ADMIN_PASSWORD
+        sync: false
+      - key: ALANKAAR_OFFICIAL_EMAIL
+        value: alankaarforum@gmail.com
+      - key: ALANKAAR_DATABASE_URL
+        value: sqlite:////var/data/alankaar.db
+      - key: ALANKAAR_UPLOAD_DIR
+        value: /var/data/uploads
+    disk:
+      name: alankaar-storage
+      mountPath: /var/data
+      sizeGB: 1

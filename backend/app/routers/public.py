@@ -3,7 +3,7 @@
 import json
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -138,8 +138,9 @@ def _classify_hierarchy_tier(designation: str | None) -> tuple[str, int]:
 
 
 @router.get("/health")
-def health():
-    return {"status": "ok", "service": "alankaar-api"}
+def health(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "service": "alankaar-api", "database": "connected"}
 
 
 @router.get("/settings/public", response_model=SiteSettingsOut)
